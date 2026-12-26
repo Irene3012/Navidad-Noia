@@ -104,13 +104,11 @@
     }
 
     // =========================================================================
-    // 2. GRUPOS Y PRUEBAS
+    // 2. GRUPOS, PRUEBAS, RUTAS Y RECOMPENSA FINAL
     // =========================================================================
     const TEAMS = [
       { name: 'Os Renos de Noia', emoji: '🦌', color: 'bg-red-700/80 hover:bg-red-600' },
-      { name: 'Os Elfos do Tapal', emoji: '🧝', color: 'bg-emerald-700/80 hover:bg-emerald-600' },
-      { name: 'As Estrelas da Ría', emoji: '⭐', color: 'bg-amber-600/80 hover:bg-amber-500' },
-      { name: 'Os Reis Magos', emoji: '👑', color: 'bg-indigo-700/80 hover:bg-indigo-600' }
+      { name: 'Os Elfos do Tapal', emoji: '🧝', color: 'bg-emerald-700/80 hover:bg-emerald-600' }
     ];
 
     const CHALLENGES = [
@@ -146,19 +144,19 @@
       },
       {
         id: 4,
+        location: 'Rúa do Curro / Casco Histórico',
+        title: 'Caza de Escudos y Arcos',
+        type: 'photo',
+        points: 140,
+        prompt: 'Encontrad un arco de piedra o un escudo blasonado en el casco viejo y haced una foto donde un miembro del grupo simule ser el guardián.'
+      },
+      {
+        id: 5,
         location: 'Alameda de Noia',
         title: 'Selfie Navideño en la Alameda',
         type: 'photo',
         points: 150,
         prompt: 'Buscad un adorno navideño, árbol iluminado o el edificio del Concello en la Alameda y haceos una foto en la que salgan al menos 3 personas sonriendo.'
-      },
-      {
-        id: 5,
-        location: 'Paseo Marítimo / Ría de Noia',
-        title: 'Brindis frente a la Ría',
-        type: 'photo',
-        points: 180,
-        prompt: 'Sacad una foto creativa mirando a la Ría de Noia formando un corazón o una estrella con las manos.'
       },
       {
         id: 6,
@@ -170,8 +168,62 @@
         options: ['Berberecho', 'Cangrejo real', 'Langosta azul'],
         correctAnswer: 'Berberecho',
         hint: 'Tiene una cáscara rayada y muy apreciada en Galicia.'
+      },
+      {
+        id: 7,
+        location: 'Puentes / Río Traba o Tambre',
+        title: 'El Reflejo de las Luces',
+        type: 'photo',
+        points: 160,
+        prompt: 'Captad una foto donde se vea reflejada alguna luz navideña o farola sobre el agua (o un encuadre creativo jugando con el desenfoque).'
+      },
+      {
+        id: 8,
+        location: 'Comercio Local de Noia',
+        title: 'Escaparate con Espíritu',
+        type: 'trivia',
+        points: 110,
+        question: 'En una gymcana navideña por el centro, ¿qué norma vale oro para sumar puntos extra sin perder el ritmo?',
+        options: ['Respetar el turno y no bloquear calles', 'Correr por los soportales', 'Saltarse las pistas'],
+        correctAnswer: 'Respetar el turno y no bloquear calles',
+        hint: 'Sentido común navideño.'
+      },
+      {
+        id: 9,
+        location: 'Paseo Marítimo / Ría de Noia',
+        title: 'Brindis frente a la Ría',
+        type: 'photo',
+        points: 180,
+        prompt: 'Sacad una foto creativa mirando a la Ría de Noia formando un corazón o una estrella con las manos.'
+      },
+      {
+        id: 10,
+        location: 'Último tramo hacia la meta',
+        title: 'Villancico Exprés',
+        type: 'photo',
+        points: 200,
+        prompt: 'Haced una foto de portada de disco navideño del grupo (poses serias o exageradas) justo antes de ir al punto final.'
       }
     ];
+
+    // Ambos salen del Tapal (1, 2), se reparten en sentidos opuestos y acaban en la Alameda (5)
+    const TEAM_ROUTES = {
+      'Os Renos de Noia':  [1, 2, 3, 4, 6, 8, 7, 9, 10, 5],
+      'Os Elfos do Tapal': [2, 1, 9, 7, 10, 8, 6, 4, 3, 5]
+    };
+
+    const FINAL_REWARD = {
+      title: '🎁 Recompensa Final: Encuentro en la Alameda',
+      place: 'Alameda de Noia (junto a la iluminación navideña / zona del Concello)',
+      description: '¡Habéis completado todas las pruebas! Reuníos aquí con el otro grupo para dar por terminada la gymcana, ver el ranking final, votar la mejor foto en el álbum y brindar con un chocolate caliente o unas cañas en los bares de la zona.',
+      mapsQuery: 'https://www.google.com/maps/search/?api=1&query=Alameda+de+Noia+A+Coruna'
+    };
+
+    function getTeamChallenges(teamName) {
+      const route = TEAM_ROUTES[teamName];
+      if (!route) return CHALLENGES;
+      return route.map(id => CHALLENGES.find(c => c.id === id)).filter(Boolean);
+    }
 
     // =========================================================================
     // 3. ESTADO DE LA APLICACIÓN
@@ -271,13 +323,42 @@
     }
 
     // =========================================================================
-    // 5. RENDERIZADO DE PRUEBAS, RANKING Y GALERÍA
+    // 5. RENDERIZADO DE PRUEBAS, RECOMPENSA, RANKING Y GALERÍA
     // =========================================================================
     function renderChallenges() {
       const container = document.getElementById('view-challenges');
-      container.innerHTML = CHALLENGES.map(c => {
+      const teamChallenges = getTeamChallenges(currentTeam);
+
+      const completedCount = teamChallenges.filter(c =>
+        allSubmissions.some(s => s.team_name === currentTeam && s.challenge_id === c.id)
+      ).length;
+      const allCompleted = completedCount === teamChallenges.length;
+
+      const cardsHtml = teamChallenges.map((c, idx) => {
         const sub = allSubmissions.find(s => s.team_name === currentTeam && s.challenge_id === c.id);
         const isDone = Boolean(sub);
+
+        const prevChallenge = idx > 0 ? teamChallenges[idx - 1] : null;
+        const isLocked = prevChallenge && !allSubmissions.some(
+          s => s.team_name === currentTeam && s.challenge_id === prevChallenge.id
+        );
+
+        const stepNumber = idx + 1;
+
+        if (isLocked) {
+          return `
+            <div class="glass rounded-2xl p-4 shadow-lg border border-white/5 opacity-60">
+              <div class="flex items-center justify-between gap-2 mb-1">
+                <span class="text-[11px] font-semibold uppercase tracking-wide text-emerald-200/60">🔒 Prueba bloqueada</span>
+                <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-white/10 text-emerald-200/70">+${c.points} pts</span>
+              </div>
+              <h3 class="text-lg font-bold text-white/70">${stepNumber}. Prueba secreta</h3>
+              <p class="text-xs text-emerald-100/60 mt-1">
+                Completa primero la prueba ${idx} para desbloquear esta.
+              </p>
+            </div>
+          `;
+        }
 
         return `
           <div class="glass rounded-2xl p-4 shadow-lg border ${isDone ? 'border-emerald-400/50 bg-emerald-900/30' : 'border-white/10'}">
@@ -287,7 +368,7 @@
                 ${isDone ? '✅ Hecho' : `+${c.points} pts`}
               </span>
             </div>
-            <h3 class="text-lg font-bold text-white mb-1">${c.id}. ${c.title}</h3>
+            <h3 class="text-lg font-bold text-white mb-1">${stepNumber}. ${c.title}</h3>
 
             ${c.type === 'trivia' ? `
               <p class="text-sm text-emerald-100/90 mb-3">${c.question}</p>
@@ -318,6 +399,31 @@
           </div>
         `;
       }).join('');
+
+      const finaleHtml = allCompleted ? `
+        <div class="rounded-3xl p-5 bg-gradient-to-br from-amber-500/30 via-red-700/30 to-emerald-700/30 border-2 border-amber-300/70 shadow-2xl">
+          <div class="text-xs font-bold uppercase tracking-wider text-amber-200 mb-1">🎉 Meta desbloqueada</div>
+          <h3 class="text-xl font-bold text-white mb-2">${FINAL_REWARD.title}</h3>
+          <p class="text-sm font-semibold text-amber-200 mb-2">📍 ${FINAL_REWARD.place}</p>
+          <p class="text-sm text-emerald-50/90 mb-4">${FINAL_REWARD.description}</p>
+          <a href="${FINAL_REWARD.mapsQuery}" target="_blank" rel="noopener noreferrer"
+             class="inline-block w-full text-center py-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-sm transition">
+            🗺️ Abrir ubicación en Maps
+          </a>
+        </div>
+      ` : `
+        <div class="glass rounded-2xl p-4 border border-amber-300/20 opacity-75">
+          <div class="flex items-center justify-between text-xs text-amber-200/80 mb-1">
+            <span>🎁 Punto de encuentro final</span>
+            <span>${completedCount}/${teamChallenges.length} pruebas</span>
+          </div>
+          <p class="text-xs text-emerald-100/70">
+            Se revelará el destino sorpresa cuando vuestro grupo complete todas las pruebas.
+          </p>
+        </div>
+      `;
+
+      container.innerHTML = cardsHtml + finaleHtml;
     }
 
     function renderRanking() {
